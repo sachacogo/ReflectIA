@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflect AI</title>
+<style>
+  :root {
+    --bg: #0b0f10;
+    --carte: #12181a;
+    --bord: #1f2a2c;
+    --vert: #4fd1a5;
+    --orange: #e8a838;
+    --rouge: #ff5a5a;
+    --texte: #f2f5f4;
+    --gris: #8a9694;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--texte);
+    font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    overflow: hidden;
+    cursor: none;                       /* écran de miroir : pas de curseur */
+  }
+  #app {
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    padding: 2.5vh 3vw;
+    gap: 2vh;
+  }
+
+  /* ---------- En-tête ---------- */
+  header { display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-size: clamp(20px, 3vh, 32px); font-weight: 600; color: var(--vert); }
+  .statut {
+    display: flex; align-items: center; gap: 1.2vh;
+    font-size: clamp(15px, 2.2vh, 24px); color: var(--gris);
+    padding: .8vh 2vh; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte);
+  }
+  .statut .point { width: 1.3vh; height: 1.3vh; border-radius: 50%; background: #3a4547; }
+  .statut .mot { color: var(--vert); font-weight: 700; }
+  #app[data-etat="ecoute"] .statut { color: var(--texte); border-color: #1d4a3b; }
+  #app[data-etat="ecoute"] .statut .point { background: var(--vert); animation: clignote 1s infinite; }
+  #app[data-etat="reflechit"] .statut .point { background: var(--orange); animation: clignote .8s infinite; }
+  #app[data-etat="mesure"] .statut { border-color: #6b2a2a; color: var(--texte); }
+  #app[data-etat="mesure"] .statut .point { background: var(--rouge); box-shadow: 0 0 10px var(--rouge); animation: clignote 1s infinite; }
+  .horloge { text-align: right; line-height: 1.1; }
+  #heure { font-size: clamp(26px, 5vh, 56px); font-weight: 300; }
+  #date { font-size: clamp(13px, 1.9vh, 22px); color: var(--gris); text-transform: capitalize; }
+
+  /* ---------- Rangée de widgets : météo | sphère | pouls ---------- */
+  .widgets { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 2vw; }
+  .coin { display: flex; }
+  .coin.droite { justify-content: flex-end; }
+  .carte {
+    background: var(--carte); border: 1px solid var(--bord); border-radius: 2.2vh;
+    padding: 1.6vh 2vh; transition: border-color .4s, box-shadow .4s;
+  }
+  .carte.actif { border-color: #2a6a56; box-shadow: 0 0 28px rgba(79, 209, 165, .15); }
+
+  /* météo */
+  #carteMeteo { min-width: 20vh; }
+  .m-ligne { display: flex; align-items: center; gap: 1.6vh; }
+  .m-ligne svg { width: 8vh; height: 8vh; flex: none; }
+  .m-temp { font-size: clamp(34px, 7vh, 80px); font-weight: 700; line-height: 1; color: var(--vert); }
+  .m-ville { font-size: clamp(13px, 1.9vh, 22px); color: var(--gris); letter-spacing: .04em; margin-bottom: .4vh; }
+  .m-ciel { font-size: clamp(14px, 2.1vh, 24px); margin-top: .5vh; }
+  .m-ciel::first-letter { text-transform: uppercase; }
+  .m-minmax { font-size: clamp(12px, 1.8vh, 20px); color: var(--gris); }
+  .m-vide { color: var(--gris); font-size: clamp(14px, 2vh, 22px); max-width: 34vh; line-height: 1.3; }
+  .m-jours { display: none; gap: 1vh; margin-top: 1.4vh; }
+  #carteMeteo.ouvert .m-jours { display: flex; }
+  .m-jour { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .4vh;
+    background: #0e1415; border: 1px solid var(--bord); border-radius: 1.4vh; padding: 1vh 1.2vh; }
+  .m-jour svg { width: 4.6vh; height: 4.6vh; }
+  .m-jour .nom { font-size: clamp(12px, 1.8vh, 20px); text-transform: capitalize; }
+  .m-jour .deg { font-size: clamp(11px, 1.6vh, 18px); color: var(--gris); white-space: nowrap; }
+  .m-jour .deg b { color: var(--texte); font-weight: 600; }
+  .ico { fill: none; stroke: var(--vert); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* colonne de droite : pouls + trajet */
+  .colonne { display: flex; flex-direction: column; align-items: flex-end; gap: 1vh; }
+  #carteTrajet { min-width: 24vh; }
+  .t-vide { color: var(--gris); font-size: clamp(13px, 1.9vh, 22px); max-width: 34vh; line-height: 1.3; text-align: right; }
+  .t-tete { display: flex; align-items: center; gap: 1vh; color: var(--gris); font-size: clamp(13px, 1.9vh, 22px); }
+  .t-tete svg { width: 3vh; height: 3vh; stroke: var(--vert); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .t-min { font-size: clamp(30px, 6vh, 70px); font-weight: 700; line-height: 1.05; color: var(--vert); }
+  .t-min small { font-size: .4em; font-weight: 500; color: var(--gris); margin-left: .5vh; }
+  .t-retard { font-size: clamp(12px, 1.8vh, 20px); color: var(--vert); }
+  .t-retard.mauvais { color: var(--orange); }
+  .t-arrivee { font-size: clamp(12px, 1.8vh, 20px); color: var(--gris); }
+  .t-sim { display: inline-block; margin-top: .6vh; font-size: clamp(10px, 1.4vh, 15px); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--orange); border: 1px solid #4a3a16; background: #1d1809; padding: .3vh 1.1vh; border-radius: 999px; }
+
+  /* sphère */
+  #orbe { width: 17vh; height: 17vh; display: block; }
+
+  /* pouls */
+  #carteCoeur { display: flex; align-items: center; gap: 1.6vh; min-width: 17vh; }
+  #coeur { width: 6.5vh; height: 6.5vh; flex: none; animation: bat 1.1s infinite; transform-origin: center; }
+  #coeur path { fill: var(--rouge); }
+  #app[data-etat="mesure"] #coeur { animation-duration: .6s; }
+  .c-val { font-size: clamp(30px, 6vh, 70px); font-weight: 700; line-height: 1; }
+  .c-lib { font-size: clamp(11px, 1.6vh, 18px); color: var(--gris); letter-spacing: .1em; text-transform: uppercase; margin-top: .4vh; }
+  .badge {
+    display: none; margin-top: .8vh; width: max-content;
+    font-size: clamp(10px, 1.4vh, 15px); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--orange); border: 1px solid #4a3a16; background: #1d1809; padding: .4vh 1.2vh; border-radius: 999px;
+  }
+  .badge.visible { display: inline-block; }
+
+  /* ---------- Conversation ---------- */
+  #chat {
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 1.6vh;
+    overflow: hidden; padding: 0 1vw;
+  }
+  .bulle {
+    max-width: 62%; padding: 1.6vh 2.4vh; border-radius: 2.4vh;
+    font-size: clamp(18px, 3vh, 34px); line-height: 1.3;
+    animation: entre .35s ease-out;
+  }
+  .bulle.assistant { align-self: flex-start; background: #1b2427; border-bottom-left-radius: .8vh; }
+  .bulle.user { align-self: flex-end; background: var(--vert); color: #06201a; font-weight: 500; border-bottom-right-radius: .8vh; }
+  .bulle.attente { opacity: .55; font-style: italic; }
+  .bulle.info { color: var(--orange); background: #1d1809; border: 1px solid #4a3a16; }
+
+  /* ---------- Bas ---------- */
+  footer { text-align: center; font-size: clamp(12px, 1.7vh, 19px); color: var(--gris); min-height: 3vh; line-height: 1.5; }
+  footer b { color: var(--texte); font-weight: 500; }
+  #app[data-etat="hors"] #chat { opacity: .35; }
+
+  /* un message coupé en haut s'efface en dégradé au lieu d'être tronqué net */
+  #chat { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12vh); mask-image: linear-gradient(to bottom, transparent 0, #000 12vh); }
+
+  /* ---------- Petit écran (ex. 800x480) : mode compact ---------- */
+  @media (max-height: 620px) {
+    #app { padding: 1.5vh 2vw; gap: 1vh; }
+    #orbe { width: 12vh; height: 12vh; }
+    .m-jours { display: none !important; }              /* pas de prévisions 4 jours : pas la place */
+    footer > div:nth-child(2) { display: none; }          /* on garde seulement les lieux */
+    #chat .bulle:not(:nth-last-child(-n+2)) { display: none; }   /* les 2 derniers messages suffisent */
+    .bulle { font-size: clamp(15px, 3.4vh, 26px); padding: 1.2vh 2vh; max-width: 75%; }
+    .m-ligne svg { width: 6vh; height: 6vh; }
+  }
+
+  /* ---------- Écran du miroir (800x480, ~12 cm) : tout doit se lire à bout de bras, derrière une vitre ---------- */
+  @media (max-width: 900px) and (max-height: 620px) {
+    :root { --gris: #bcc8c6; }                           /* gris plus clair : meilleur contraste */
+    #date { display: none; }                             /* l'essentiel d'abord */
+    .carte { padding: 7px 14px; border-radius: 14px; }
+    .colonne { gap: 5px; }
+    .badge { margin-top: 0; padding: 2px 9px; }
+    #chat { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 4vh); mask-image: linear-gradient(to bottom, transparent 0, #000 4vh); }
+    .logo { font-size: 20px; }
+    .statut { font-size: 17px; padding: 5px 14px; }
+    #heure { font-size: 40px; }
+    .bulle { font-size: 24px; line-height: 1.25; max-width: 88%; padding: 10px 16px; }
+    .m-ville { font-size: 15px; }
+    .m-temp { font-size: 46px; }
+    .m-ciel { font-size: 19px; }
+    .m-minmax, .t-retard, .t-arrivee, .t-tete { font-size: 15px; }
+    .c-val, .t-min { font-size: 40px; }
+    #coeur { width: 38px; height: 38px; }
+    .c-lib { font-size: 12px; }
+    .t-sim { font-size: 11px; }
+    .m-vide, .t-vide { font-size: 16px; }
+    footer { font-size: 14px; }
+  }
+
+  @keyframes clignote { 50% { opacity: .3; } }
+  @keyframes bat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
+  @keyframes entre { from { opacity: 0; transform: translateY(1.5vh); } to { opacity: 1; transform: none; } }
+
+  #apercu { position: fixed; bottom: 24px; right: 24px; width: 320px;
+            border-radius: 12px; display: none; z-index: 60;
+            box-shadow: 0 8px 28px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<div id="app" data-etat="veille">
+
+  <header>
+    <div class="logo">✦ Reflect AI</div>
+    <div class="statut"><span class="point"></span><span id="statut">Dites <span class="mot">« miroir »</span></span></div>
+    <div class="horloge"><div id="heure">--:--</div><div id="date"></div></div>
+  </header>
+
+  <div class="widgets">
+    <div class="coin">
+      <div class="carte" id="carteMeteo">
+        <div id="meteoContenu"><div class="m-vide">Météo<br>Dites « miroir, quel temps fait-il ? »</div></div>
+      </div>
+    </div>
+
+    <canvas id="orbe" width="340" height="340"></canvas>
+
+    <div class="coin droite">
+      <div class="colonne">
+        <div class="carte" id="carteCoeur">
+          <svg id="coeur" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.6 4.5 6.3 4.5c2 0 3.7 1.1 5.7 3.3 2-2.2 3.7-3.3 5.7-3.3 3.7 0 5.4 3.9 3.9 7.3C19.5 16.4 12 21 12 21z"/></svg>
+          <div><div class="c-val" id="cVal">--</div><div class="c-lib" id="cLib">Pouls</div></div>
+        </div>
+        <div class="badge" id="badge">Simulation · valeur factice</div>
+        <div class="carte" id="carteTrajet"><div id="trajetContenu"><div class="t-vide">Trajet<br>Dites « miroir, combien de temps pour aller au travail ? »</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="chat"></div>
+
+  <footer><div id="lieux"></div><div>Le miroir écoute en continu pour détecter le mot « miroir ». Les adresses restent enregistrées sur la machine.</div></footer>
+
+</div>
+
+<script>
+  const app = document.getElementById('app');
+  const MESSAGES_INFO = ['incompris', 'rien', 'erreur'];
+  let dernierHisto = '';
+
+  // ---------- Horloge ----------
+  function horloge() {
+    const n = new Date();
+    document.getElementById('heure').textContent =
+      n.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('date').textContent =
+      n.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  horloge(); setInterval(horloge, 1000);
+
+  // ---------- Icônes météo (SVG, tout reste local) ----------
+  const NUAGE = '<path d="M20 46a10 10 0 0 1 1-20 14 14 0 0 1 27 4 8 8 0 0 1-1 16z"/>';
+  function icone(code) {
+    let corps;
+    if (code <= 1) {
+      corps = '<circle cx="32" cy="32" r="11"/>' +
+        [0, 45, 90, 135, 180, 225, 270, 315].map(a =>
+          `<line x1="32" y1="9" x2="32" y2="14" transform="rotate(${a} 32 32)"/>`).join('');
+    } else if (code === 2) {
+      corps = '<circle cx="24" cy="22" r="8"/><line x1="24" y1="6" x2="24" y2="9"/>' +
+        '<line x1="8" y1="22" x2="11" y2="22"/><line x1="12" y1="10" x2="14" y2="12"/>' +
+        '<g transform="translate(6 6)">' + NUAGE + '</g>';
+    } else if (code === 3) {
+      corps = NUAGE;
+    } else if (code === 45 || code === 48) {
+      corps = '<line x1="10" y1="22" x2="54" y2="22"/><line x1="14" y1="32" x2="50" y2="32"/>' +
+        '<line x1="10" y1="42" x2="54" y2="42"/>';
+    } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+      corps = NUAGE + '<line x1="24" y1="52" x2="21" y2="60"/><line x1="34" y1="52" x2="31" y2="60"/>' +
+        '<line x1="44" y1="52" x2="41" y2="60"/>';
+    } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+      corps = NUAGE + '<circle cx="24" cy="56" r="1.5"/><circle cx="34" cy="58" r="1.5"/>' +
+        '<circle cx="44" cy="56" r="1.5"/>';
+    } else if (code >= 95) {
+      corps = NUAGE + '<polyline points="34,46 28,54 36,54 30,62"/>';
+    } else {
+      corps = NUAGE;
+    }
+    return `<svg class="ico" viewBox="0 0 64 64">${corps}</svg>`;
+  }
+
+  let dernierMeteo = '';
+  function rendreMeteo(m) {
+    const cle = JSON.stringify(m);
+    if (cle === dernierMeteo) return;
+    dernierMeteo = cle;
+    document.getElementById('meteoContenu').innerHTML =
+      `<div class="m-ville">${m.ville}</div>` +
+      `<div class="m-ligne">${icone(m.code)}<div class="m-temp">${m.temperature}°</div></div>` +
+      `<div class="m-ciel">${m.ciel}</div>` +
+      `<div class="m-minmax">Min ${m.min}° · Max ${m.max}°</div>` +
+      `<div class="m-jours">` + (m.jours || []).map(j =>
+        `<div class="m-jour"><div class="nom">${j.jour}.</div>${icone(j.code)}` +
+        `<div class="deg"><b>${j.max}°</b> / ${j.min}°</div></div>`).join('') + `</div>`;
+  }
+
+  // ---------- Widget trajet ----------
+  const VOITURE = '<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3"/><circle cx="8" cy="13" r=".6"/><circle cx="16" cy="13" r=".6"/></svg>';
+  let dernierTrajet = '';
+  function rendreTrajet(t) {
+    const cle = JSON.stringify(t);
+    if (cle === dernierTrajet) return;
+    dernierTrajet = cle;
+    const lieu = t.lieu.charAt(0).toUpperCase() + t.lieu.slice(1);
+    const retard = !t.simulation ? 'Sans circulation en direct' : (t.retard >= 3 ? `+${t.retard} min (simulé)` : 'Route fluide (simulé)');
+    document.getElementById('trajetContenu').innerHTML =
+      `<div class="t-tete">${VOITURE}<span>${echapper(lieu)}</span></div>` +
+      `<div class="t-min">${t.minutes >= 60 ? Math.floor(t.minutes / 60) + '<small>h</small>' + String(t.minutes % 60).padStart(2, '0') : t.minutes + '<small>min</small>'}</div>` +
+      `<div class="t-retard ${t.simulation && t.retard >= 8 ? 'mauvais' : ''}">${retard}</div>` +
+      `<div class="t-arrivee">Arrivée ${t.arrivee} · ${t.distance} km</div>` +
+      (t.simulation ? '<div class="t-sim">Estimation simulée</div>' : '<div class="t-sim">Trajet réel</div>');
+  }
+
+  // ---------- Conversation ----------
+  function echapper(t) {
+    return t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  }
+  function rendreChat(e) {
+    let html = (e.historique || []).map(m =>
+      `<div class="bulle ${m.role}">${echapper(m.texte)}</div>`).join('');
+    if (e.etat === 'ecoute')    html += '<div class="bulle user attente">J\'écoute…</div>';
+    if (e.etat === 'reflechit') html += '<div class="bulle assistant attente">Je réfléchis…</div>';
+    if (e.etat === 'mesure')    html += '<div class="bulle assistant attente">Mesure en cours, restez immobile…</div>';
+    if (MESSAGES_INFO.includes(e.etat) && e.message)
+      html += `<div class="bulle assistant info">${echapper(e.message)}</div>`;
+    if (html !== dernierHisto) {          // on ne redessine que si ça change (évite de rejouer l'animation)
+      dernierHisto = html;
+      document.getElementById('chat').innerHTML = html;
+    }
+  }
+
+  // ---------- Statut en haut ----------
+  const STATUTS = {
+    veille: 'Dites <span class="mot">« miroir »</span>',
+    ecoute: 'Je vous écoute…',
+    reflechit: 'Je réfléchis…',
+    mesure: 'Mesure en cours',
+    bpm: 'Résultat de la mesure',
+    meteo: 'Météo',
+    trajet: 'Trajet',
+    reponse: 'Je réponds',
+    incompris: 'Dites <span class="mot">« miroir »</span> puis répétez',
+    rien: 'Dites <span class="mot">« miroir »</span> puis répétez',
+    erreur: 'Un problème est survenu',
+    hors: 'Connexion perdue',
+  };
+
+  function appliquer(e) {
+    if (e.etat !== app.dataset.etat) app.dataset.etat = e.etat;
+    PARLE = !!e.parle;
+    document.getElementById('statut').innerHTML = STATUTS[e.etat] || '';
+
+    // widget météo (reste affiché ; s'ouvre avec les 4 jours quand on vient de le demander)
+    if (e.meteo) rendreMeteo(e.meteo);
+    const cm = document.getElementById('carteMeteo');
+    cm.classList.toggle('ouvert', e.etat === 'meteo');
+    cm.classList.toggle('actif', e.etat === 'meteo');
+
+    // widget trajet
+    if (e.trajet) rendreTrajet(e.trajet);
+    document.getElementById('carteTrajet').classList.toggle('actif', e.etat === 'trajet');
+
+    // lieux enregistrés (noms seulement)
+    const L = e.lieux || [];
+    document.getElementById('lieux').innerHTML =
+      `Lieux enregistrés (${L.length}/4) : ` + L.map(n => `<b>${echapper(n)}</b>`).join(' · ');
+
+    // widget pouls
+    const cc = document.getElementById('carteCoeur');
+    cc.classList.toggle('actif', e.etat === 'mesure' || e.etat === 'bpm');
+    var _ap = document.getElementById('apercu');
+    if (_ap) {
+      if (e.apercu) { _ap.src = 'data:image/jpeg;base64,' + e.apercu; _ap.style.display = 'block'; }
+      else { _ap.style.display = 'none'; _ap.removeAttribute('src'); }
+    }
+    if (e.etat === 'mesure') {
+      document.getElementById('cVal').textContent = e.secondes_restantes;
+      document.getElementById('cLib').textContent = 'secondes';
+    } else {
+      document.getElementById('cVal').textContent = e.bpm != null ? e.bpm : '--';
+      document.getElementById('cLib').textContent = e.bpm == null ? 'Pouls'
+        : (e.snr != null ? 'bpm · SNR ' + e.snr + ' dB'
+                         : 'bpm · dernière mesure');
+    }
+    document.getElementById('badge').classList.toggle('visible',
+      !!(e.simulation && (e.etat === 'mesure' || (e.bpm != null))));
+
+    rendreChat(e);
+  }
+
+  async function maj() {
+    try {
+      const r = await fetch('/etat', { cache: 'no-store' });
+      appliquer(await r.json());
+    } catch (_) {
+      app.dataset.etat = 'hors';
+      document.getElementById('statut').textContent = STATUTS.hors;
+    }
+  }
+  setInterval(maj, 250); maj();
+
+  // ---------- Sphère de points (indique l'état du miroir) ----------
+  const cv = document.getElementById('orbe'), cx = cv.getContext('2d');
+  const N = 240, PTS = [];
+  for (let i = 0; i < N; i++) {                       // sphère de Fibonacci
+    const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+    PTS.push([Math.cos(a) * r, y, Math.sin(a) * r]);
+  }
+  const STYLE = {            // couleur, vitesse de rotation, amplitude de la pulsation
+    veille:    ['79,209,165', .004, .02],
+    ecoute:    ['79,209,165', .010, .10],
+    reflechit: ['232,168,56', .030, .06],
+    trajet:    ['79,209,165', .008, .03],
+    mesure:    ['255,90,90',  .012, .05],
+    meteo:     ['79,209,165', .008, .03],
+    bpm:       ['79,209,165', .006, .04],
+    reponse:   ['79,209,165', .012, .06],
+    hors:      ['138,150,148', .000, .00],
+  };
+  var PARLE;
+  let angle = 0, t0 = performance.now(), niv = 0;
+  function dessinerOrbe(now) {
+    const [col, vit, amp] = STYLE[app.dataset.etat] || STYLE.veille;
+    // Quand le miroir parle : enveloppe de parole simulée (syllabes + pauses entre les mots),
+    // ondes qui parcourent la sphère, halo lumineux. Retombe en douceur au silence.
+    let cible = 0;
+    if (PARLE && app.dataset.etat !== 'hors') {
+      const mot = Math.max(0, Math.min(1, .5 + 1.4 * Math.sin(now / 520) * Math.sin(now / 1170 + 2)));   // pauses entre les mots
+      const syl = Math.pow(Math.abs(Math.sin(now / 70)), .8) * (.65 + .35 * Math.sin(now / 173 + 1));    // syllabes
+      cible = .25 + .75 * mot * syl;
+    }
+    niv += (cible - niv) * (cible > niv ? .45 : .12);        // attaque rapide, relâchement lent
+    angle += vit + niv * .010;
+    const W = cv.width, R = W * .36 * (1 + amp * Math.sin((now - t0) / 260) + niv * .10);
+    cx.clearRect(0, 0, W, W);
+    if (niv > .02) {                                          // halo
+      const g = cx.createRadialGradient(W / 2, W / 2, R * .3, W / 2, W / 2, R * (1.35 + niv * .35));
+      g.addColorStop(0, `rgba(${col},${.22 * niv})`); g.addColorStop(1, `rgba(${col},0)`);
+      cx.fillStyle = g; cx.fillRect(0, 0, W, W);
+    }
+    const ca = Math.cos(angle), sa = Math.sin(angle), tilt = .35, ct = Math.cos(tilt), st = Math.sin(tilt);
+    for (const [x, y, z] of PTS) {
+      const onde = niv * (.16 * Math.sin(y * 7 - now / 95) + .10 * Math.sin(x * 5 + z * 4 + now / 130));
+      const k = 1 + onde;                                     // déplacement radial du point
+      const X = (x * ca + z * sa) * k, Z0 = (-x * sa + z * ca) * k;
+      const Y = (y * k) * ct - Z0 * st, Z = (y * k) * st + Z0 * ct;
+      const p = (Z / k + 1) / 2;                              // 0 = derrière, 1 = devant
+      cx.fillStyle = `rgba(${col},${Math.min(1, .15 + .85 * p + niv * .15 * (1 + onde))})`;
+      cx.beginPath();
+      cx.arc(W / 2 + X * R, W / 2 + Y * R, (1.2 + 2.4 * p) * (1 + niv * .5 + onde), 0, 6.2832);
+      cx.fill();
+    }
+    requestAnimationFrame(dessinerOrbe);
+  }
+  requestAnimationFrame(dessinerOrbe);
+</script>
+  <img id="apercu" alt="">
+</body>
+</html>
