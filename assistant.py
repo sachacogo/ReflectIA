@@ -84,12 +84,25 @@ SYSTEM_PROMPT = (
     "enregistrer, retenir ou mémoriser un lieu ou une adresse -> enregistrer_lieu ; "
     "supprimer, oublier ou effacer un lieu enregistré -> supprimer_lieu ; "
     "enregistrer, apprendre ou retenir le VISAGE de quelqu'un -> enregistrer_visage ; "
-    "oublier, supprimer ou effacer le VISAGE de quelqu'un -> oublier_visage. "
+    "oublier, supprimer ou effacer le VISAGE de quelqu'un -> oublier_visage ; "
+    "faire la fete, mettre l'ambiance, 'c'est la fete' -> faire_la_fete. "
     "Ne cite jamais toi-même une valeur de santé.\n"
     "4. Pour toute autre demande (actualité, sport, bourse, musique, minuteur, température du corps...), "
     "dis simplement que tu ne peux pas le faire. Ne choisis jamais un outil approximatif.\n"
     "5. Si tu n'es pas sûr d'un fait, dis « je ne suis pas sûr » plutôt que d'inventer."
 )
+
+
+def faire_la_fete() -> str:
+    """Lance la fete : musique sur l'enceinte et LEDs en mouvement."""
+    import threading
+    try:
+        import fete
+    except Exception as e:
+        return f"Je ne peux pas faire la fete : {e}"
+    # 2,5 s de retard : la voix annonce d'abord, la musique vient ensuite.
+    threading.Timer(2.5, fete.lancer).start()
+    return "C'est la fete !"
 
 
 # ---------- Outils : seules ces fonctions peuvent être exécutées ----------
@@ -387,6 +400,7 @@ TOOLS = {
     "supprimer_lieu": supprimer_lieu,
     "enregistrer_visage": enregistrer_visage,
     "oublier_visage": oublier_visage,
+    "faire_la_fete": faire_la_fete,
 }
 
 
@@ -441,6 +455,7 @@ CONDITIONS = {
     "supprimer_lieu": r"supp?rim|efface|oublie|retire|enl[èe]ve",
     "enregistrer_visage": r"visage|reconna|t[êe]te",
     "oublier_visage": r"visage|reconna|t[êe]te",
+    "faire_la_fete": r"f[êe]te|ambiance|party|fiesta",
 }
 
 NOMBRES = {
@@ -494,6 +509,9 @@ def _prenom_final(texte: str) -> str:
 def _routage_secours(texte: str):
     """Filet de sécurité : renvoie (outil, arguments) d'après des mots-clés, ou None."""
     t = texte.lower()
+    # La fete en premier : aucun de ces mots n'appartient a une autre famille.
+    if re.search(r"(?:c[\'’ ]?est|on\s+fait|fai(?:re|sons)|lance|commence)\s+la\s+f(?:[êe]tes?|aites?|ait|its?|ete)\b|mets?\s+l[\'’ ]?ambiance|fiesta|mode\s+f(?:[êe]tes?|aites?|ait|its?|ete)\b", t):
+        return ("faire_la_fete", {})
     # Visages AVANT les lieux : « enregistre » appartient aux deux familles,
     # c'est le mot « visage » qui tranche.
     if re.search(r"\bvisages?\b|\breconna[iî]|\bt[êe]te\b", t):

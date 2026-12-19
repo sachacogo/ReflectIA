@@ -16,5 +16,8 @@ fi
 echo "affichage sur $DISPLAY"
 pkill -9 -f chrom || true
 sleep 2
+xrandr --output DP-0 --rotate inverted
+sleep 1
+
 exec chromium --kiosk --incognito --disable-gpu --password-store=basic \
     --no-first-run --disable-background-networking --disable-component-update --disable-sync --no-pings --disable-domain-reliability --disable-background-networking --disable-component-update --disable-sync --no-pings --disable-domain-reliability --disable-background-networking --disable-component-update --disable-sync --no-pings --disable-domain-reliability --disable-features=Translate,TranslateUI "$URL"

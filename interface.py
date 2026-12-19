@@ -9,6 +9,7 @@ Ollama doit être lancé.
 """
 
 import json
+import leds
 import re
 import threading
 import time
@@ -77,7 +78,7 @@ def _fil_apercu():
                     maj(apercu=_b64.b64encode(buf).decode())
             except Exception:
                 pass
-        _APERCU.wait(0.2)
+        _APERCU.wait(0.1)
     maj(apercu=None)
 
 
@@ -96,6 +97,8 @@ def _arreter_apercu():
 def maj(**kw):
     with verrou:
         etat.update(kw)
+    if "etat" in kw or "camera" in kw:
+        leds.sur_etat(kw.get("etat"), kw.get("camera"))
 
 
 def ajouter(role: str, texte: str):
@@ -172,7 +175,11 @@ def traiter(user: str):
         return
 
     if res["action"] == "mesurer_pouls":
-        r = faire_mesure(res)
+        _demarrer_apercu()
+        try:
+            r = faire_mesure(res)
+        finally:
+            _arreter_apercu()
         res["texte"] = r["texte"]            # le texte lu vient de la mesure
         maj(etat="bpm", bpm=r.get("bpm"), snr=r.get("snr"),
             reponse=r["texte"])
@@ -321,6 +328,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    leds.demarrer()
     print("Chargement de la chaîne vision...")
     try:
         connus = miroir_vision.demarrer()
