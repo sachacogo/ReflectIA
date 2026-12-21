@@ -1,0 +1,14 @@
+# Reflect AI - dépendances Python (testées sur Jetson Orin Nano, JetPack 6)
+# Ne pas installer scipy ni TensorFlow : conflits avec NumPy et MediaPipe sur la carte.
+opencv-python==5.0.0.93
+mediapipe==1.2.0
+numpy==2.2.6
+faster-whisper==1.2.1
+huggingface_hub<1.0
+piper-tts==1.9.0
+sounddevice==0.5.6
+soundfile
+ollama
+
+# Optionnel : anneau de LEDs WS2812B en SPI (leds.py fonctionne sans)
+spidev
