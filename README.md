@@ -1,100 +1,100 @@
 # Reflect AI
 
-Miroir connecté qui **mesure le pouls sans contact avec une simple webcam**, reconnaît la personne
-devant lui et répond à la voix. Tout tourne **en local** sur une Jetson Orin Nano : aucune image et
-aucune mesure ne quitte l'appareil.
+A smart mirror that **measures your heart rate without contact, using a plain webcam**, recognises
+the person in front of it and answers by voice. Everything runs **locally** on a Jetson Orin Nano:
+no image and no measurement ever leaves the device.
 
-## Mon rôle
+## My role
 
-**Responsable de la vision et de la mesure physiologique**, le cœur technique du projet :
+**Lead for computer vision and physiological measurement**, the technical core of the project:
 
-- **Mesure du pouls par caméra (rPPG)** : extraction de la peau du visage, méthode POS, filtrage et
-  analyse spectrale réécrits en NumPy, indicateur de qualité qui rejette les mesures douteuses.
-- **Reconnaissance faciale** : identification en 0,44 s, enrôlement et suppression à la voix,
-  historique des mesures par personne.
-- **Validation** : **0,90 bpm d'écart moyen contre un oxymètre de pouls** (10 essais, 3 sujets).
+- **Camera-based heart rate (rPPG)**: skin extraction on the face, POS method, filtering and
+  spectral analysis rewritten in NumPy, quality indicator that rejects unreliable measurements.
+- **Face recognition**: identification in 0.44 s, voice-controlled enrolment and deletion,
+  per-person measurement history.
+- **Validation**: **0.90 bpm mean error against a pulse oximeter** (10 trials, 3 subjects).
 
-**Compétences** : Python · traitement du signal (rPPG, FFT) · OpenCV · MediaPipe · reconnaissance
-faciale (YuNet, SFace) · NVIDIA Jetson · Linux embarqué
+**Skills**: Python · signal processing (rPPG, FFT) · OpenCV · MediaPipe · face recognition
+(YuNet, SFace) · NVIDIA Jetson · embedded Linux
 
-Projet PPE technique 2026, ECE Paris, réalisé en binôme avec Walid Bensultana.
+PPE engineering project 2026, ECE Paris, built as a pair with Walid Bensultana.
 
-<!-- Photo ou GIF du miroir à ajouter ici, par exemple : ![Reflect AI](docs/miroir.jpg) -->
+<!-- Add a photo or GIF of the mirror here, for example: ![Reflect AI](docs/miroir.jpg) -->
 
-## Résultats mesurés sur la carte
+## Results measured on the device
 
 | | |
 |---|---|
-| Écart moyen contre un oxymètre de pouls | **0,90 bpm** (10 essais, 3 sujets, 61 à 127 bpm) |
-| Écart maximal | 3 bpm, soit la résolution de la méthode |
-| Rapport signal sur bruit | 10,5 dB en médiane |
-| Identification de la personne | 0,44 s |
-| Latence de la réponse vocale | 1,63 s |
-| Mémoire utilisée | 3,7 Go sur les 8 Go de la carte |
+| Mean error against a pulse oximeter | **0.90 bpm** (10 trials, 3 subjects, 61 to 127 bpm) |
+| Maximum error | 3 bpm, the resolution of the method |
+| Signal-to-noise ratio | 10.5 dB median |
+| Person identification | 0.44 s |
+| Voice response latency | 1.63 s |
+| Memory used | 3.7 GB out of the board's 8 GB |
 
 ## Documentation
 
-Le dossier technique complet remis pour la soutenance finale (décembre 2026) est dans [`docs/`](docs/) :
+The full technical file submitted for the final review (December 2026) is in [`docs/`](docs/)
+(in French):
 
-| Document | Contenu |
+| Document | Content |
 |---|---|
-| [Rapport de soutenance finale](docs/rapport_soutenance_finale.pdf) | Synthèse du projet, résultats, validation contre oxymètre |
-| [Architecture technique](docs/208_architecture_technique.pdf) | Chaînes vocale et de mesure, choix et évolutions |
-| [Cahier de recette](docs/310_cahier_de_recette.pdf) | Tests réalisés et conformité aux exigences |
-| [Indicateurs de performance](docs/311_indicateurs_de_performance.pdf) | Objectifs chiffrés et valeurs mesurées |
-| [Qualité et intégration](docs/312_qualite_et_integration.pdf) | Découpage en modules, interfaces, tests d'intégration sur la cible |
-| [Journal des risques](docs/207_journal_des_risques.pdf) | Risques techniques et parades |
-| [Scénarios de démonstration](docs/314_scenarios_de_demonstration.pdf) | Déroulé de la démonstration |
-| [Kit de transmission](docs/313_kit_de_transmission.pdf) | Reprendre le prototype dans son état actuel |
+| [Final review report](docs/rapport_soutenance_finale.pdf) | Project summary, results, validation against an oximeter |
+| [Technical architecture](docs/208_architecture_technique.pdf) | Voice and measurement pipelines, design choices and how they evolved |
+| [Acceptance tests](docs/310_cahier_de_recette.pdf) | Tests carried out and compliance with the requirements |
+| [Performance indicators](docs/311_indicateurs_de_performance.pdf) | Quantified targets and measured values |
+| [Quality and integration](docs/312_qualite_et_integration.pdf) | Module breakdown, interfaces, integration tests on the target |
+| [Risk log](docs/207_journal_des_risques.pdf) | Technical risks and mitigations |
+| [Demo scenarios](docs/314_scenarios_de_demonstration.pdf) | How the demo runs |
+| [Handover kit](docs/313_kit_de_transmission.pdf) | Taking over the prototype in its current state |
 
-## Comment ça marche
+## How it works
 
-La couleur de la peau varie d'environ deux millièmes au rythme du cœur. C'est invisible à l'œil,
-mais une caméra le capte.
+Skin colour changes by about two thousandths with each heartbeat. The eye cannot see it, but a
+camera can.
 
 ```
-Caméra       640 × 480, réglages appliqués avant l'ouverture du flux
-Face Mesh    468 points ; front et joues isolés (≈ 11 000 pixels de peau)
-             moyennés en trois valeurs R, G, B à chaque image
-POS          projection sur un plan orthogonal aux variations d'éclairage :
-             le pouls reste, la lumière s'annule
-Fourier      pic dans la bande 0,7–4 Hz sur une fenêtre de 20 s
-             -> bpm + SNR ; sous 5 dB, la mesure est rejetée et rien n'est annoncé
+Camera       640 × 480, settings applied before the stream is opened
+Face Mesh    468 landmarks; forehead and cheeks isolated (≈ 11,000 skin pixels)
+             averaged into three R, G, B values on every frame
+POS          projection onto a plane orthogonal to lighting changes:
+             the pulse remains, the lighting cancels out
+Fourier      peak in the 0.7–4 Hz band over a 20 s window
+             -> bpm + SNR; below 5 dB the measurement is rejected and nothing is announced
 ```
 
-En parallèle, **YuNet** localise le visage et **SFace** en tire une empreinte, comparée par distance
-cosinus aux personnes enregistrées. Chaque mesure est rangée dans l'historique de la personne, et le
-miroir la compare à **ses propres habitudes** au même moment de la journée, jamais à une norme
-universelle.
+In parallel, **YuNet** locates the face and **SFace** turns it into an embedding, compared by cosine
+distance with the enrolled people. Each measurement is stored in that person's history, and the
+mirror compares it with **their own usual values** at the same time of day, never with a universal
+norm.
 
-Côté voix : **Whisper** transcrit, puis un modèle de langage local (**Qwen 2.5 3B** via Ollama)
-choisit une action parmi **onze fonctions déclarées** (pouls, météo, trajets, visages…). Le modèle ne
-peut rien exécuter d'autre et ne voit jamais les valeurs physiologiques. La réponse est prononcée par
-**Piper**.
+Voice: **Whisper** transcribes, then a local language model (**Qwen 2.5 3B** through Ollama) picks
+an action among **eleven declared functions** (heart rate, weather, travel time, faces…). The model
+cannot run anything else and never sees physiological values. The answer is spoken by **Piper**.
 
-## Contenu du dépôt
+## Repository content
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `interface.py` | Programme principal : orchestration, serveur local, état partagé |
-| `interface.html` | Affichage plein écran, servi en local |
-| `agent.py` | Micro, calibrage du seuil, transcription, mot d'activation |
-| `assistant.py` | Modèle de langage, table de fonctions, météo, trajets |
-| `voix.py` | Synthèse vocale Piper |
-| `miroir_vision.py` | Pont vision : identité, mesure, enrôlement |
-| `suivi_pouls.py` | Chaîne rPPG et historique, utilisable seule pour les réglages |
-| `lieux.py` | Lieux enregistrés et temps de trajet |
-| `fete.py`, `leds.py` | Animation sonore et anneau de LEDs |
-| `installer_service.sh`, `lancer_kiosque.sh` | Installation en service systemd et affichage en kiosque |
-| `outils/` | Scripts de diagnostic (micro, seuil, délai d'identification) |
-| `tests/` | Test de résistance aux injections de commandes vocales |
+| `interface.py` | Main program: orchestration, local server, shared state |
+| `interface.html` | Full-screen display, served locally |
+| `agent.py` | Microphone, threshold calibration, transcription, wake word |
+| `assistant.py` | Language model, function table, weather, travel time |
+| `voix.py` | Piper speech synthesis |
+| `miroir_vision.py` | Vision bridge: identity, measurement, enrolment |
+| `suivi_pouls.py` | rPPG pipeline and history, can run on its own for tuning |
+| `lieux.py` | Saved places and travel time |
+| `fete.py`, `leds.py` | Sound animation and LED ring |
+| `installer_service.sh`, `lancer_kiosque.sh` | systemd service install and kiosk display |
+| `outils/` | Diagnostic scripts (microphone, threshold, identification delay) |
+| `tests/` | Robustness test against voice command injection |
 
 ## Installation (Jetson Orin Nano, JetPack 6)
 
 ```bash
-sudo nvpmodel -m 0 && sudo jetson_clocks      # pleine puissance
+sudo nvpmodel -m 0 && sudo jetson_clocks      # full power
 
-git clone https://github.com/sachacogo/ReflectIA.git ~/reflect   # le code attend ce dossier
+git clone https://github.com/sachacogo/ReflectIA.git ~/reflect   # the code expects this folder
 cd ~/reflect
 
 python3 -m venv ~/reflect-env && source ~/reflect-env/bin/activate
@@ -103,48 +103,48 @@ pip install -r requirements.txt
 curl -fsSL https://ollama.com/install.sh | sh
 ollama pull qwen2.5:3b
 
-# Modèle Face Mesh (YuNet et SFace se téléchargent seuls au premier lancement)
+# Face Mesh model (YuNet and SFace download themselves on first launch)
 wget https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 
-# Voix française Piper (CC BY 4.0)
+# French Piper voice (CC BY 4.0)
 mkdir -p modeles_voix && cd modeles_voix
 BASE=https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium
 wget $BASE/fr_FR-siwis-medium.onnx $BASE/fr_FR-siwis-medium.onnx.json
 cd ..
 
-bash installer_service.sh http://localhost:8000   # démarre avec la session
+bash installer_service.sh http://localhost:8000   # starts with the session
 ```
 
-Puis, devant le miroir : « miroir » pour le réveiller, « prends mon pouls », « enregistre le visage de… »,
-« quel temps fait-il ».
+Then, in front of the mirror (the assistant speaks French): « miroir » to wake it up,
+« prends mon pouls » (take my pulse), « enregistre le visage de… » (enrol the face of…),
+« quel temps fait-il » (what's the weather).
 
-Matériel : Jetson Orin Nano 8 Go, Logitech Brio 100, SSD NVMe, écran 7 pouces derrière un film sans
-tain. La caméra doit avoir un **filtre infrarouge** : une variante « NoIR » rend la mesure inopérante.
+Hardware: Jetson Orin Nano 8 GB, Logitech Brio 100, NVMe SSD, 7-inch screen behind a two-way mirror
+film. The camera must have an **infrared filter**: a "NoIR" variant makes the measurement unusable.
 
-## Confidentialité
+## Privacy
 
-Les images, les empreintes de visage, l'audio et les mesures restent sur la carte. Le miroir
-fonctionne entièrement hors ligne ; deux fonctions optionnelles utilisent le réseau :
+Images, face embeddings, audio and measurements stay on the board. The mirror works fully offline;
+two optional functions use the network:
 
-- **météo** : envoie un nom de ville à Open-Meteo ;
-- **temps de trajet** : envoie les adresses enregistrées à la Base Adresse Nationale et à OSRM
-  (désactivable avec `TRAJET_REEL = False` dans `lieux.py`).
+- **weather**: sends a city name to Open-Meteo;
+- **travel time**: sends the saved addresses to the French national address database (BAN) and to
+  OSRM (can be turned off with `TRAJET_REEL = False` in `lieux.py`).
 
-Supprimer un visage efface aussi l'historique associé, après confirmation vocale.
+Deleting a face also deletes its history, after a spoken confirmation.
 
-## Limites
+## Limitations
 
-Reflect AI **n'est pas un dispositif médical** et ne pose aucun diagnostic : c'est un indicateur de
-tendance. La justesse est établie sur un sujet immobile et correctement éclairé ; la lumière tamisée
-et le mouvement n'ont pas été évalués. L'analyse spectrale décrit mal les rythmes irréguliers, et la
-résolution est de 3 bpm, fixée par la fenêtre de 20 s.
+Reflect AI **is not a medical device** and makes no diagnosis: it is a trend indicator. Accuracy was
+established on a still subject in good lighting; dim light and movement were not evaluated. Spectral
+analysis handles irregular rhythms poorly, and the resolution is 3 bpm, set by the 20 s window.
 
-## Équipe
+## Team
 
-- **Sacha Cogo** : vision, mesure du pouls, reconnaissance faciale
-- **Walid Bensultana** : assistant vocal
+- **Sacha Cogo**: computer vision, heart rate measurement, face recognition
+- **Walid Bensultana**: voice assistant
 
-## Références
+## References
 
 - W. Wang et al., *Algorithmic Principles of Remote-PPG*, IEEE TBME 64(7), 2017
 - W. Wu, H. Peng, S. Yu, *YuNet: A Tiny Millisecond-level Face Detector*, Machine Intelligence Research 20(5), 2023
