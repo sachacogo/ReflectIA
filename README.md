@@ -1,5 +1,7 @@
 # Reflect AI
 
+[![Project Video](https://img.shields.io/badge/Watch%20the-Video-FF0000?style=for-the-badge&logo=youtube)](https://youtu.be/5dUVbJu4nWQ)
+
 A smart mirror that **measures your heart rate without contact, using a plain webcam**, recognises
 the person in front of it and answers by voice. Everything runs **locally** on a Jetson Orin Nano:
 no image and no measurement ever leaves the device.
