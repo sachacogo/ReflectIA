@@ -153,3 +153,8 @@ analysis handles irregular rhythms poorly, and the resolution is 3 bpm, set by t
 - Y. Zhong et al., *SFace: Sigmoid-Constrained Hypersphere Loss*, IEEE TIP 30, 2021
 - Y. Kartynnik et al., *Real-time Facial Surface Geometry from Monocular Video on Mobile GPUs*, CVPR Workshop, 2019
 - Qwen Team, *Qwen2.5 Technical Report*, arXiv:2412.15115, 2024
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). Copyright (c) 2026 Sacha COGO, Walid Bensultana.
+The downloaded models (YuNet, SFace, Face Mesh, Piper voice) keep their own licences.
